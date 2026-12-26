@@ -1,0 +1,367 @@
+// CareerPilot AI database. Express is the only writer.
+// Stage 0 creates the tables. Feature routes arrive in later stages.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SkillProficiency {
+  beginner
+  intermediate
+  advanced
+}
+
+enum SkillSource {
+  self
+  resume
+}
+
+enum DocumentKind {
+  resume
+  company_doc
+  job_description_file
+}
+
+enum DocumentStatus {
+  uploaded
+  processing
+  ready
+  failed
+}
+
+enum RoadmapStatus {
+  not_started
+  in_progress
+  done
+}
+
+enum PrepKind {
+  technical
+  hr
+}
+
+enum MockKind {
+  technical
+  hr
+  mixed
+}
+
+enum MockSessionStatus {
+  in_progress
+  completed
+}
+
+enum InterviewMessageRole {
+  interviewer
+  candidate
+  system
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  fullName     String   @map("full_name")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  refreshTokens     RefreshToken[]
+  profile           Profile?
+  skills            UserSkill[]
+  documents         Document[]
+  resumeAnalyses    ResumeAnalysis[]
+  jobDescriptions   JobDescription[]
+  matchResults      MatchResult[]
+  careerGuidances   CareerGuidance[]
+  skillGapReports   SkillGapReport[]
+  roadmapItems      RoadmapItem[]
+  interviewPreps    InterviewPrep[]
+  mockSessions      MockSession[]
+  interviewMessages InterviewMessage[]
+  documentChunks    DocumentChunk[]
+  assistantMessages AssistantMessage[]
+  activityEvents    ActivityEvent[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model Profile {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @unique @map("user_id") @db.Uuid
+  headline          String?
+  phone             String?
+  location          String?
+  educationLevel    String?  @map("education_level")
+  college           String?
+  degree            String?
+  graduationYear    Int?     @map("graduation_year")
+  targetRole        String?  @map("target_role")
+  yearsOfExperience Int?     @map("years_of_experience")
+  linkedinUrl       String?  @map("linkedin_url")
+  githubUrl         String?  @map("github_url")
+  bio               String?
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+model UserSkill {
+  id          String           @id @default(uuid()) @db.Uuid
+  userId      String           @map("user_id") @db.Uuid
+  name        String
+  proficiency SkillProficiency
+  source      SkillSource
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("user_skills")
+}
+
+model Document {
+  id               String         @id @default(uuid()) @db.Uuid
+  userId           String         @map("user_id") @db.Uuid
+  kind             DocumentKind
+  originalFilename String         @map("original_filename")
+  storageKey       String         @map("storage_key")
+  mimeType         String         @map("mime_type")
+  sizeBytes        Int            @map("size_bytes")
+  extractedText    String?        @map("extracted_text") @db.Text
+  status           DocumentStatus @default(uploaded)
+  errorMessage     String?        @map("error_message")
+  createdAt        DateTime       @default(now()) @map("created_at")
+
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resumeAnalyses   ResumeAnalysis[]
+  jobDescriptions  JobDescription[]
+  chunks           DocumentChunk[]
+
+  @@index([userId, kind])
+  @@map("documents")
+}
+
+model ResumeAnalysis {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  documentId       String   @map("document_id") @db.Uuid
+  targetRole       String?  @map("target_role")
+  overallScore     Decimal  @map("overall_score") @db.Decimal(5, 2)
+  summary          String   @db.Text
+  strengths        Json
+  weaknesses       Json
+  suggestions      Json
+  extractedProfile Json     @map("extracted_profile")
+  modelName        String   @map("model_name")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document     Document      @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  matchResults MatchResult[]
+
+  @@index([userId, createdAt])
+  @@map("resume_analyses")
+}
+
+model JobDescription {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  title      String
+  company    String?
+  rawText    String   @map("raw_text") @db.Text
+  documentId String?  @map("document_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document       Document?       @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  matchResults   MatchResult[]
+  interviewPreps InterviewPrep[]
+
+  @@index([userId, createdAt])
+  @@map("job_descriptions")
+}
+
+model MatchResult {
+  id                 String   @id @default(uuid()) @db.Uuid
+  userId             String   @map("user_id") @db.Uuid
+  resumeAnalysisId   String?  @map("resume_analysis_id") @db.Uuid
+  jobDescriptionId   String   @map("job_description_id") @db.Uuid
+  compatibilityScore Decimal  @map("compatibility_score") @db.Decimal(5, 2)
+  matchedSkills      Json     @map("matched_skills")
+  missingSkills      Json     @map("missing_skills")
+  explanation        String   @db.Text
+  modelName          String   @map("model_name")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resumeAnalysis  ResumeAnalysis?  @relation(fields: [resumeAnalysisId], references: [id], onDelete: Cascade)
+  jobDescription  JobDescription   @relation(fields: [jobDescriptionId], references: [id], onDelete: Cascade)
+  skillGapReports SkillGapReport[]
+
+  @@index([userId, createdAt])
+  @@map("match_results")
+}
+
+model CareerGuidance {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  goals     Json
+  guidance  Json
+  modelName String   @map("model_name")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("career_guidances")
+}
+
+model SkillGapReport {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  matchResultId String?  @map("match_result_id") @db.Uuid
+  targetRole    String   @map("target_role")
+  gaps          Json
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  matchResult MatchResult?  @relation(fields: [matchResultId], references: [id], onDelete: SetNull)
+  roadmapItems RoadmapItem[]
+
+  @@index([userId, createdAt])
+  @@map("skill_gap_reports")
+}
+
+model RoadmapItem {
+  id               String        @id @default(uuid()) @db.Uuid
+  userId           String        @map("user_id") @db.Uuid
+  skillGapReportId String        @map("skill_gap_report_id") @db.Uuid
+  skillName        String        @map("skill_name")
+  orderIndex       Int           @map("order_index")
+  resources        Json
+  status           RoadmapStatus @default(not_started)
+  estimatedWeeks   Int?          @map("estimated_weeks")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skillGapReport SkillGapReport @relation(fields: [skillGapReportId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("roadmap_items")
+}
+
+model InterviewPrep {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  kind             PrepKind
+  targetRole       String   @map("target_role")
+  jobDescriptionId String?  @map("job_description_id") @db.Uuid
+  questions        Json
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobDescription JobDescription? @relation(fields: [jobDescriptionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("interview_preps")
+}
+
+model MockSession {
+  id              String            @id @default(uuid()) @db.Uuid
+  userId          String            @map("user_id") @db.Uuid
+  kind            MockKind
+  targetRole      String            @map("target_role")
+  status          MockSessionStatus @default(in_progress)
+  overallFeedback String?           @map("overall_feedback") @db.Text
+  scores          Json?
+  startedAt       DateTime          @default(now()) @map("started_at")
+  completedAt     DateTime?         @map("completed_at")
+
+  user     User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages InterviewMessage[]
+
+  @@index([userId, startedAt])
+  @@map("mock_sessions")
+}
+
+model InterviewMessage {
+  id        String               @id @default(uuid()) @db.Uuid
+  sessionId String               @map("session_id") @db.Uuid
+  userId    String               @map("user_id") @db.Uuid
+  role      InterviewMessageRole
+  content   String               @db.Text
+  feedback  String?              @db.Text
+  createdAt DateTime             @default(now()) @map("created_at")
+
+  session MockSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@map("interview_messages")
+}
+
+model DocumentChunk {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  documentId  String   @map("document_id") @db.Uuid
+  chromaId    String   @map("chroma_id")
+  chunkIndex  Int      @map("chunk_index")
+  pageNumber  Int?     @map("page_number")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, chunkIndex])
+  @@index([userId])
+  @@map("document_chunks")
+}
+
+model AssistantMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  question  String   @db.Text
+  answer    String   @db.Text
+  citations Json
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("assistant_messages")
+}
+
+model ActivityEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  eventType String   @map("event_type")
+  entityId  String?  @map("entity_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("activity_events")
+}

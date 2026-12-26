@@ -1,0 +1,37 @@
+# Secrets. Example files stay in git so the variable names are documented.
+.env
+.env.*
+!.env.example
+
+# Node
+node_modules/
+dist/
+build/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+
+# Uploaded resumes and company documents
+uploads/
+backend/uploads/
+
+# Local vector store created by the AI service in a later stage
+ai-service/data/
+ai-service/chroma/
+
+# Local database files. Docker's named volume lives outside the project.
+pgdata/
+postgres-data/
+*.sql.bak
+
+# Logs and OS junk
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
