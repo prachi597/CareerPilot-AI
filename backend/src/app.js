@@ -1,23 +1,39 @@
+
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const morgan = require("morgan");
+const cookieParser = require("cookie-parser");
+
 const { env } = require("./config/env");
 const healthRoutes = require("./modules/health/health.routes");
+const authRoutes = require("./modules/auth/auth.routes");
 const { notFound } = require("./middleware/notFound");
 const { errorHandler } = require("./middleware/errorHandler");
 
 const app = express();
 
 app.use(helmet());
-app.use(cors({ origin: env.clientOrigin }));
+
+app.use(
+  cors({
+    origin: env.clientOrigin,
+    credentials: true,
+  })
+);
+
 app.use(express.json({ limit: "1mb" }));
+
+// Read HTTP cookies
+app.use(cookieParser());
 
 if (process.env.NODE_ENV !== "test") {
   app.use(morgan("dev"));
 }
 
 app.use(healthRoutes);
+app.use(authRoutes);
+
 app.use(notFound);
 app.use(errorHandler);
 
