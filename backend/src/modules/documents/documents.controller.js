@@ -6,6 +6,7 @@ const {
   getUserResumeById,
   getUserResumeForDownload,
   deleteUserResume,
+  extractResumeText,
 } = require("./documents.service");
 
 const {
@@ -134,10 +135,31 @@ async function deleteResume(req, res, next) {
   }
 }
 
+// Extract text from an owned PDF resume using the AI service.
+async function extractResume(req, res, next) {
+  try {
+    if (!isValidUuid(req.params.id)) {
+      return respondInvalidId(res);
+    }
+
+    const result = await extractResumeText(req.user.id, req.params.id);
+
+    return res.status(200).json({
+      message: result.alreadyExtracted
+        ? "Resume text has already been extracted."
+        : "Resume text extracted successfully.",
+      document: result.document,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   uploadResume,
   listResumes,
   getResume,
   downloadResume,
   deleteResume,
+  extractResume,
 };

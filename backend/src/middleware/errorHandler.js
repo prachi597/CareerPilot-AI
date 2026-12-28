@@ -1,4 +1,12 @@
 
+const SAFE_SERVER_ERRORS = new Map([
+  [
+    "ai_service_unavailable",
+    "AI text extraction service is currently unavailable.",
+  ],
+  ["ai_service_timeout", "PDF text extraction timed out. Please try again."],
+]);
+
 function errorHandler(err, req, res, next) {
   if (err instanceof SyntaxError && err.type === "entity.parse.failed") {
     return res.status(400).json({
@@ -26,14 +34,20 @@ function errorHandler(err, req, res, next) {
     console.error(err);
   }
 
+  const safeServerMessage = isServerError
+    ? SAFE_SERVER_ERRORS.get(err.code)
+    : undefined;
+
   return res.status(statusCode).json({
     error: {
       code: isServerError
-        ? "internal_error"
+        ? safeServerMessage
+          ? err.code
+          : "internal_error"
         : err.code || "request_error",
 
       message: isServerError
-        ? "Something went wrong."
+        ? safeServerMessage || "Something went wrong."
         : err.message,
     },
   });

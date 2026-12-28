@@ -7,6 +7,7 @@ const {
   getResume,
   downloadResume,
   deleteResume,
+  extractResume,
 } = require("./documents.controller");
 
 const { authenticate } = require("../../middleware/authenticate");
@@ -91,6 +92,7 @@ router.post("/documents/resume", authenticate, handleResumeUpload, uploadResume)
 router.get("/documents/resume", authenticate, listResumes);
 router.get("/documents/resume/:id", authenticate, getResume);
 router.get("/documents/resume/:id/download", authenticate, downloadResume);
+router.post("/documents/resume/:id/extract-text", authenticate, extractResume);
 router.delete("/documents/resume/:id", authenticate, deleteResume);
 
 module.exports = router;

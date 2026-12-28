@@ -36,6 +36,8 @@ const env = {
   nodeEnv: process.env.NODE_ENV || "development",
   cookieSecure: process.env.NODE_ENV === "production",
   uploadDir: process.env.UPLOAD_DIR || "uploads",
+  aiServiceUrl: process.env.AI_SERVICE_URL || "http://localhost:8000",
+  aiServiceSecret: required("AI_SERVICE_SECRET"),
 };
 
 module.exports = { env };

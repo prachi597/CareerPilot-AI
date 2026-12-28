@@ -5,7 +5,57 @@ const path = require("node:path");
 
 const { prisma } = require("../../lib/prisma");
 const { env } = require("../../config/env");
-const { isValidStorageKey } = require("./documents.validation");
+const {
+  isValidStorageKey,
+  MAX_RESUME_SIZE_BYTES,
+} = require("./documents.validation");
+
+const AI_EXTRACTION_TIMEOUT_MS = 30_000;
+
+const AI_ERROR_MAP = {
+  empty_pdf: {
+    statusCode: 400,
+    code: "empty_pdf",
+    message: "The uploaded PDF file is empty.",
+  },
+  invalid_pdf: {
+    statusCode: 400,
+    code: "invalid_pdf",
+    message: "The uploaded file is corrupted or not a valid PDF document.",
+  },
+  encrypted_pdf: {
+    statusCode: 422,
+    code: "encrypted_pdf",
+    message:
+      "This PDF is encrypted or password-protected. Please upload an unlocked PDF.",
+  },
+  no_extractable_text: {
+    statusCode: 422,
+    code: "no_extractable_text",
+    message:
+      "No extractable text was found in this PDF. OCR is needed for scanned or image-based PDFs.",
+  },
+  file_too_large: {
+    statusCode: 413,
+    code: "file_too_large",
+    message: "Resume file must not exceed 5 MB.",
+  },
+  unauthorized: {
+    statusCode: 502,
+    code: "ai_service_auth_error",
+    message: "AI text extraction service authentication failed.",
+  },
+  service_not_configured: {
+    statusCode: 502,
+    code: "ai_service_unavailable",
+    message: "AI text extraction service is not properly configured.",
+  },
+  unsupported_media_type: {
+    statusCode: 502,
+    code: "ai_service_error",
+    message: "PDF text extraction failed due to an unexpected service error.",
+  },
+};
 
 const BACKEND_ROOT = path.resolve(__dirname, "../../..");
 const UPLOADS_DIR = path.resolve(BACKEND_ROOT, env.uploadDir);
@@ -262,11 +312,318 @@ async function deleteUserResume(userId, documentId) {
   }
 }
 
+function buildAiExtractUrl() {
+  const baseUrl = env.aiServiceUrl.replace(/\/+$/, "");
+  return `${baseUrl}/documents/extract-text`;
+}
+
+function formatReadyResult(document, alreadyExtracted, pageCount = null) {
+  return {
+    alreadyExtracted,
+    document: {
+      id: document.id,
+      status: "ready",
+      pageCount,
+      characterCount:
+        typeof document.extractedText === "string"
+          ? document.extractedText.length
+          : 0,
+    },
+  };
+}
+
+async function readValidatedResumeBytes(storageKey) {
+  const filePath = resolveStoragePath(storageKey);
+
+  let stat;
+  try {
+    stat = await fs.stat(filePath);
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      throw createHttpError(
+        404,
+        "file_not_found",
+        "Stored resume file could not be found."
+      );
+    }
+    throw createHttpError(
+      500,
+      "storage_error",
+      "Unable to read stored resume file."
+    );
+  }
+
+  if (!stat.isFile()) {
+    throw createHttpError(
+      404,
+      "file_not_found",
+      "Stored resume file could not be found."
+    );
+  }
+
+  if (stat.size === 0) {
+    throw createHttpError(400, "empty_pdf", "Stored resume file is empty.");
+  }
+
+  if (stat.size > MAX_RESUME_SIZE_BYTES) {
+    throw createHttpError(
+      413,
+      "file_too_large",
+      "Resume file must not exceed 5 MB."
+    );
+  }
+
+  let pdfBytes;
+  try {
+    pdfBytes = await fs.readFile(filePath);
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      throw createHttpError(
+        404,
+        "file_not_found",
+        "Stored resume file could not be found."
+      );
+    }
+    throw createHttpError(
+      500,
+      "storage_error",
+      "Unable to read stored resume file."
+    );
+  }
+
+  if (pdfBytes.length === 0) {
+    throw createHttpError(400, "empty_pdf", "Stored resume file is empty.");
+  }
+
+  if (pdfBytes.length > MAX_RESUME_SIZE_BYTES) {
+    throw createHttpError(
+      413,
+      "file_too_large",
+      "Resume file must not exceed 5 MB."
+    );
+  }
+
+  return pdfBytes;
+}
+
+async function callAiExtractText(pdfBytes) {
+  let response;
+  try {
+    response = await fetch(buildAiExtractUrl(), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/pdf",
+        "X-AI-Service-Secret": env.aiServiceSecret,
+      },
+      body: pdfBytes,
+      signal: AbortSignal.timeout(AI_EXTRACTION_TIMEOUT_MS),
+    });
+  } catch (error) {
+    if (error?.name === "TimeoutError" || error?.name === "AbortError") {
+      throw createHttpError(
+        504,
+        "ai_service_timeout",
+        "PDF text extraction timed out. Please try again."
+      );
+    }
+    throw createHttpError(
+      502,
+      "ai_service_unavailable",
+      "AI text extraction service is currently unavailable."
+    );
+  }
+
+  let payload = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+
+  if (!response.ok) {
+    const errorCode = payload?.error?.code;
+    const mapped = typeof errorCode === "string" ? AI_ERROR_MAP[errorCode] : null;
+    if (mapped) {
+      throw createHttpError(mapped.statusCode, mapped.code, mapped.message);
+    }
+
+    throw createHttpError(
+      502,
+      "ai_service_error",
+      "Unable to extract text from the resume PDF."
+    );
+  }
+
+  if (
+    typeof payload?.text !== "string" ||
+    !payload.text.trim() ||
+    typeof payload?.page_count !== "number" ||
+    !Number.isInteger(payload.page_count) ||
+    payload.page_count < 1
+  ) {
+    throw createHttpError(
+      502,
+      "ai_service_invalid_response",
+      "AI text extraction service returned an invalid response."
+    );
+  }
+
+  return {
+    text: payload.text,
+    pageCount: payload.page_count,
+  };
+}
+
+async function markExtractionFailed(userId, documentId, safeMessage) {
+  const result = await prisma.document.updateMany({
+    where: {
+      id: documentId,
+      userId,
+      kind: "resume",
+    },
+    data: {
+      status: "failed",
+      errorMessage: safeMessage,
+    },
+  });
+
+  return result.count > 0;
+}
+
+// Extract text from an owned PDF resume via the internal FastAPI service.
+async function extractResumeText(userId, documentId) {
+  const document = await prisma.document.findFirst({
+    where: {
+      id: documentId,
+      userId,
+      kind: "resume",
+    },
+    select: {
+      id: true,
+      storageKey: true,
+      status: true,
+      extractedText: true,
+    },
+  });
+
+  if (!document) {
+    throw createHttpError(404, "document_not_found", "Resume not found.");
+  }
+
+  if (document.status === "ready") {
+    return formatReadyResult(document, true, null);
+  }
+
+  if (document.status === "processing") {
+    throw createHttpError(
+      409,
+      "extraction_in_progress",
+      "Resume text extraction is already in progress."
+    );
+  }
+
+  // Atomically claim the document so concurrent requests cannot double-process it.
+  const claimed = await prisma.document.updateMany({
+    where: {
+      id: documentId,
+      userId,
+      kind: "resume",
+      status: {
+        in: ["uploaded", "failed"],
+      },
+    },
+    data: {
+      status: "processing",
+      errorMessage: null,
+    },
+  });
+
+  if (claimed.count === 0) {
+    const current = await prisma.document.findFirst({
+      where: {
+        id: documentId,
+        userId,
+        kind: "resume",
+      },
+      select: {
+        id: true,
+        status: true,
+        extractedText: true,
+      },
+    });
+
+    if (!current) {
+      throw createHttpError(404, "document_not_found", "Resume not found.");
+    }
+
+    if (current.status === "ready") {
+      return formatReadyResult(current, true, null);
+    }
+
+    throw createHttpError(
+      409,
+      "extraction_in_progress",
+      "Resume text extraction is already in progress."
+    );
+  }
+
+  let extraction;
+  try {
+    const pdfBytes = await readValidatedResumeBytes(document.storageKey);
+    extraction = await callAiExtractText(pdfBytes);
+  } catch (error) {
+    const safeError =
+      error?.statusCode && error?.code
+        ? error
+        : createHttpError(
+            500,
+            "extraction_failed",
+            "Unable to extract text from the resume PDF."
+          );
+
+    const stillExists = await markExtractionFailed(
+      userId,
+      documentId,
+      safeError.message
+    );
+    if (!stillExists) {
+      throw createHttpError(404, "document_not_found", "Resume not found.");
+    }
+
+    throw safeError;
+  }
+
+  // Use updateMany so concurrent deletion returns 404 instead of Prisma P2025.
+  const updated = await prisma.document.updateMany({
+    where: {
+      id: documentId,
+      userId,
+      kind: "resume",
+    },
+    data: {
+      extractedText: extraction.text,
+      status: "ready",
+      errorMessage: null,
+    },
+  });
+
+  if (updated.count === 0) {
+    throw createHttpError(404, "document_not_found", "Resume not found.");
+  }
+
+  return formatReadyResult(
+    { id: documentId, extractedText: extraction.text },
+    false,
+    extraction.pageCount
+  );
+}
+
 module.exports = {
   createResumeDocument,
   listUserResumes,
   getUserResumeById,
   getUserResumeForDownload,
   deleteUserResume,
+  extractResumeText,
   resolveStoragePath,
 };
