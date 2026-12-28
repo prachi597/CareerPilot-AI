@@ -35,6 +35,7 @@ const env = {
 
   nodeEnv: process.env.NODE_ENV || "development",
   cookieSecure: process.env.NODE_ENV === "production",
+  uploadDir: process.env.UPLOAD_DIR || "uploads",
 };
 
 module.exports = { env };
