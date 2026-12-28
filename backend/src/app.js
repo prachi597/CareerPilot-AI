@@ -8,6 +8,7 @@ const cookieParser = require("cookie-parser");
 const { env } = require("./config/env");
 const healthRoutes = require("./modules/health/health.routes");
 const authRoutes = require("./modules/auth/auth.routes");
+const profileRoutes = require("./modules/profile/profile.routes");
 const { notFound } = require("./middleware/notFound");
 const { errorHandler } = require("./middleware/errorHandler");
 
@@ -33,6 +34,7 @@ if (process.env.NODE_ENV !== "test") {
 
 app.use(healthRoutes);
 app.use(authRoutes);
+app.use(profileRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
