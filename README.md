@@ -1,117 +1,310 @@
 # CareerPilot AI
 
-Stage 0 is the foundation: a React shell, an Express API, a FastAPI service, and an empty PostgreSQL database. No accounts or AI features yet.
+**CareerPilot AI** is an AI-powered career development platform designed to help users understand their resumes, evaluate their skills, and prepare for career opportunities.
 
-The browser will talk only to Express. Express is the only service that writes to PostgreSQL. FastAPI will do the model work in later stages.
+The platform provides secure user authentication, resume management, AI-powered resume analysis, and profile management through a modern web interface.
 
-## What you need installed
+## Key Features
 
-- Node.js 22 or newer (this project was set up with Node 24)
-- Python 3.11 or newer (this project was set up with Python 3.14)
-- Docker Desktop, so PostgreSQL can run with one command
+### 1. User Authentication
+- User registration and login.
+- JWT-based authentication.
+- Secure password hashing using bcrypt.
+- HTTP-only refresh token cookies.
+- Session persistence and logout functionality.
 
-Docker was not installed on the machine used for the first setup. The Compose file is ready. Install Docker Desktop, then start the database with the command below. Until Docker is available, PostgreSQL has to be running on port 5432 with the user, password, and database name in `backend/.env.example`.
+### 2. Resume Management
+- Upload PDF resumes (maximum 5 MB).
+- Extract text from uploaded PDF documents.
+- View and manage saved resumes.
+- Download and delete uploaded resumes.
+- Private resume access for authenticated users.
 
-## 1. Start PostgreSQL
+### 3. AI-Powered Resume Analysis
+- Analyze uploaded resumes using AI.
+- Evaluate resumes against selected target career roles.
+- Generate resume scores and structured feedback.
+- Identify skills, experience, education, and projects.
+- Save and access previous analysis results.
+- Maintain separate analysis records for different target roles.
 
-From the project root:
+### 4. Profile Management
+- View and update personal profile information.
+- Save profile changes.
+- Access profile information through authenticated APIs.
 
-```powershell
+### 5. Dashboard
+- Centralized dashboard for accessing platform features.
+- Resume and analysis management.
+- Navigation between profile, resumes, and analysis pages.
+
+## Technology Stack
+
+| Component | Technologies |
+|---|---|
+| Frontend | React 19, Vite, Tailwind CSS |
+| Backend | Node.js, Express.js |
+| AI Service | Python, FastAPI |
+| Database | PostgreSQL |
+| ORM | Prisma |
+| AI Integration | Groq API, LLM |
+| PDF Processing | pypdf |
+| Authentication | JWT, bcryptjs |
+| Testing | Node.js Test Runner, pytest, Supertest |
+| Version Control | Git, GitHub |
+
+## System Architecture
+
+```text
+                  React Frontend
+                       |
+                       |
+                 Express Backend
+                  /          \
+                 /            \
+          PostgreSQL       FastAPI AI Service
+                               |
+                         PDF Text Extraction
+                               |
+                         Resume Analysis
+                               |
+                         LLM Integration
+                               |
+                         Analysis Result
+                               |
+                         Express Backend
+                               |
+                           PostgreSQL
+```
+
+The React frontend communicates with the Express backend. Express handles authentication, database operations, and communication with the internal FastAPI AI service.
+
+The AI service processes resume content and generates structured analysis results using an LLM.
+
+## Project Structure
+
+```text
+CareerPilot-AI/
+|
+|-- frontend/
+|   |-- src/
+|       |-- api/
+|       |-- components/
+|       |-- context/
+|       |-- pages/
+|       |-- App.jsx
+|       |-- main.jsx
+|
+|-- backend/
+|   |-- prisma/
+|   |-- src/
+|       |-- config/
+|       |-- middleware/
+|       |-- modules/
+|       |   |-- auth/
+|       |   |-- documents/
+|       |   |-- health/
+|       |   |-- profile/
+|       |   |-- resume-analysis/
+|       |-- app.js
+|       |-- server.js
+|   |-- test/
+|
+|-- ai-service/
+|   |-- app/
+|       |-- routers/
+|       |-- services/
+|       |-- rag/
+|       |-- main.py
+|   |-- tests/
+|   |-- requirements.txt
+|
+|-- docker-compose.yml
+|-- README.md
+```
+
+## API Overview
+
+### Authentication
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/auth/register` | Register a new user |
+| POST | `/auth/login` | Login |
+| POST | `/auth/refresh` | Refresh authentication session |
+| POST | `/auth/logout` | Logout |
+| GET | `/auth/me` | Get authenticated user |
+
+### Profile
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/profile` | Retrieve user profile |
+| PUT | `/profile` | Update user profile |
+
+### Resume Management
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/documents/resume` | Upload resume |
+| GET | `/documents/resume` | List resumes |
+| GET | `/documents/resume/:id` | Get resume details |
+| GET | `/documents/resume/:id/download` | Download resume |
+| POST | `/documents/resume/:id/extract-text` | Extract resume text |
+| DELETE | `/documents/resume/:id` | Delete resume |
+
+### Resume Analysis
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/resumes/:documentId/analyze` | Analyze a resume |
+| GET | `/resumes/analyses` | List analysis history |
+| GET | `/resumes/analyses/:id` | Get analysis details |
+
+### AI Service
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/health` | AI service health check |
+| POST | `/documents/extract-text` | Extract PDF text |
+| POST | `/resumes/analyze` | Perform AI resume analysis |
+
+**Note:** AI service endpoints are internal service endpoints and require service authentication.
+
+## Installation and Setup
+
+### Prerequisites
+
+- Node.js 22 or newer
+- Python 3.11 or newer
+- PostgreSQL
+- Git
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/prachi597/CareerPilot-AI.git
+cd CareerPilot-AI
+```
+
+### 2. Start PostgreSQL
+
+If using Docker Compose:
+
+```bash
 docker compose up -d
 ```
 
-`docker compose up -d` reads `docker-compose.yml`, downloads the Postgres 16 image the first time, and starts it in the background. `-d` means detached, so the terminal is free again. The database listens on `localhost:5432`. The local user, password, and database name are all `careerpilot`. That password is only for your machine. Change it before anyone else can reach the database.
+### 3. Configure and Start Backend
 
-Check that the container is healthy:
-
-```powershell
-docker compose ps
-```
-
-Stop it later with:
-
-```powershell
-docker compose down
-```
-
-`docker compose down` stops the container and keeps the data volume. Your tables remain the next time you start it.
-
-## 2. Configure and run the Express API
-
-```powershell
+```bash
 cd backend
-Copy-Item .env.example .env
+copy .env.example .env
 npm install
 npx prisma generate
-npx prisma migrate dev --name init
-npm test
+npx prisma migrate deploy
 npm run dev
 ```
 
-- `Copy-Item .env.example .env` creates your local secret file. Git ignores `.env`.
-- `npm install` downloads the libraries listed in `package.json` into `node_modules`.
-- `npx prisma generate` builds the Prisma client from `prisma/schema.prisma`.
-- `npx prisma migrate dev --name init` creates the tables in PostgreSQL and saves the SQL under `prisma/migrations`. Run this once on a new database. Later schema changes get a new migration name.
-- `npm test` calls `GET /health` and expects the database to answer.
-- `npm run dev` starts the API at http://localhost:4000 and restarts it when you edit a file.
+Configure the required environment variables in `backend/.env` before starting the backend.
 
-Health check:
+Backend runs at:
 
-```powershell
-Invoke-RestMethod http://localhost:4000/health
-```
+`http://localhost:4000`
 
-A live database returns `status: ok` and `database: up`.
+### 4. Configure and Start AI Service
 
-## 3. Run the FastAPI service
+Open another terminal:
 
-Open a second terminal:
-
-```powershell
+```bash
 cd ai-service
 python -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
-.\.venv\Scripts\python -m pytest
-.\.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
+.venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
 ```
 
-- `python -m venv .venv` creates an isolated Python folder so these libraries are not installed for the whole computer.
-- `pip install -r requirements.txt` installs FastAPI, Uvicorn, and pytest into that folder.
-- `pytest` calls the FastAPI health route without starting a public server.
-- `uvicorn ... --reload --port 8000` serves the AI service at http://localhost:8000 and reloads when Python files change.
+Configure the required AI service environment variables before starting it.
 
-Health check:
+AI service runs at:
 
-```powershell
-Invoke-RestMethod http://localhost:8000/health
-```
+`http://localhost:8000`
 
-Stage 0 does not call a language model, so this check only tells you the Python process is up. FastAPI also serves interactive docs at http://localhost:8000/docs.
+Interactive API documentation:
 
-## 4. Run the React app
+`http://localhost:8000/docs`
 
-Open a third terminal:
+### 5. Start Frontend
 
-```powershell
+Open another terminal:
+
+```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-Vite serves the shell at http://localhost:5173. `npm run build` writes a production bundle into `frontend/dist` when you want to confirm the UI compiles.
+Frontend runs at:
 
-## Layout
+`http://localhost:5173`
 
-```text
-frontend/                 React + Vite + Tailwind
-backend/                  Express + Prisma
-backend/prisma/           PostgreSQL schema and migrations
-backend/src/modules/      one folder per future feature
-ai-service/               FastAPI
-ai-service/app/routers/   HTTP routes
-ai-service/app/services/  model logic, added later
-ai-service/app/rag/       retrieval, added later
-docker-compose.yml        local PostgreSQL
+## Testing
+
+### Backend Tests
+
+```bash
+cd backend
+npm test
 ```
 
-Environment variable names live in each service's `.env.example`. Real keys stay in `.env`, which is gitignored.
+### AI Service Tests
+
+```bash
+cd ai-service
+.venv\Scripts\activate
+python -m pytest
+```
+
+### Frontend Production Build
+
+```bash
+cd frontend
+npm run build
+```
+
+## Security Highlights
+
+- Password hashing using bcrypt.
+- JWT-based authentication.
+- HTTP-only refresh token cookies.
+- Protected backend routes.
+- Request validation.
+- Rate limiting for sensitive authentication operations.
+- Secure HTTP headers using Helmet.
+- CORS configuration.
+- PDF upload size and file-type validation.
+- Internal AI service authentication.
+- User-specific access controls for private resume resources.
+
+## Future Enhancements
+
+The following features are planned for future development:
+
+- Job description matching.
+- Personalized career guidance.
+- Skill gap analysis and learning recommendations.
+- AI-powered interview preparation.
+- Retrieval-Augmented Generation (RAG) for document-based career assistance.
+- Additional career planning tools.
+
+These are planned enhancements and are not part of the currently implemented feature set.
+
+## Author
+
+**Prachi Patil**
+
+GitHub: [prachi597](https://github.com/prachi597)
+
+---
+
+*CareerPilot AI – Building a smarter path towards career growth.*
