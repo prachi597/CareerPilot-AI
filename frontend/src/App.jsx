@@ -1,26 +1,31 @@
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import AuthPage from "./pages/AuthPage";
+import AppShell from "./components/AppShell";
+
+function AppContent() {
+  const { isAuthenticated, isInitializing } = useAuth();
+
+  if (isInitializing) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-200">
+        <div className="flex flex-col items-center gap-3">
+          <span
+            className="h-8 w-8 animate-spin rounded-full border-2 border-slate-700 border-t-blue-500"
+            aria-hidden="true"
+          />
+          <p className="text-sm text-slate-400">Restoring your session...</p>
+        </div>
+      </main>
+    );
+  }
+
+  return isAuthenticated ? <AppShell /> : <AuthPage />;
+}
+
 export default function App() {
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100">
-      <div className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center px-6 py-16">
-        <p className="text-sm font-medium tracking-wide text-slate-400">
-          CareerPilot AI
-        </p>
-        <h1 className="mt-3 text-4xl font-semibold">Stage 0 foundation</h1>
-        <p className="mt-4 text-lg leading-relaxed text-slate-300">
-          The app shell is in place. Accounts, resume scores, and dashboard
-          numbers are added in later stages, and only from real saved results.
-        </p>
-        <dl className="mt-8 grid gap-3 text-sm text-slate-300">
-          <div>
-            <dt className="font-medium text-slate-100">API</dt>
-            <dd>Express health check at /health</dd>
-          </div>
-          <div>
-            <dt className="font-medium text-slate-100">AI service</dt>
-            <dd>FastAPI health check at /health</dd>
-          </div>
-        </dl>
-      </div>
-    </main>
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 }

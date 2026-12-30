@@ -91,16 +91,19 @@ model User {
 }
 
 model RefreshToken {
-  id        String    @id @default(uuid()) @db.Uuid
-  userId    String    @map("user_id") @db.Uuid
-  tokenHash String    @map("token_hash")
-  expiresAt DateTime  @map("expires_at")
-  revokedAt DateTime? @map("revoked_at")
-  createdAt DateTime  @default(now()) @map("created_at")
+  id                String    @id @default(uuid()) @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  familyId          String    @map("family_id") @db.Uuid
+  tokenHash         String    @unique @map("token_hash")
+  replacedByTokenId String?   @map("replaced_by_token_id") @db.Uuid
+  expiresAt         DateTime  @map("expires_at")
+  revokedAt         DateTime? @map("revoked_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([familyId])
   @@map("refresh_tokens")
 }
 
@@ -136,7 +139,6 @@ model UserSkill {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, name])
-  @@index([userId])
   @@map("user_skills")
 }
 
@@ -145,7 +147,7 @@ model Document {
   userId           String         @map("user_id") @db.Uuid
   kind             DocumentKind
   originalFilename String         @map("original_filename")
-  storageKey       String         @map("storage_key")
+  storageKey       String         @unique @map("storage_key")
   mimeType         String         @map("mime_type")
   sizeBytes        Int            @map("size_bytes")
   extractedText    String?        @map("extracted_text") @db.Text
@@ -158,7 +160,7 @@ model Document {
   jobDescriptions  JobDescription[]
   chunks           DocumentChunk[]
 
-  @@index([userId, kind])
+  @@index([userId, kind, createdAt])
   @@map("documents")
 }
 
@@ -181,6 +183,7 @@ model ResumeAnalysis {
   matchResults MatchResult[]
 
   @@index([userId, createdAt])
+  @@index([documentId])
   @@map("resume_analyses")
 }
 

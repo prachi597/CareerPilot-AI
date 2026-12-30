@@ -11,6 +11,8 @@ const {
 } = require("./documents.validation");
 
 const AI_EXTRACTION_TIMEOUT_MS = 30_000;
+const STALE_PROCESSING_MESSAGE =
+  "Text extraction was interrupted before completion. Please retry extraction.";
 
 const AI_ERROR_MAP = {
   empty_pdf: {
@@ -442,7 +444,11 @@ async function callAiExtractText(pdfBytes) {
 
   if (!response.ok) {
     const errorCode = payload?.error?.code;
-    const mapped = typeof errorCode === "string" ? AI_ERROR_MAP[errorCode] : null;
+    const mapped =
+      typeof errorCode === "string" &&
+      Object.prototype.hasOwnProperty.call(AI_ERROR_MAP, errorCode)
+        ? AI_ERROR_MAP[errorCode]
+        : null;
     if (mapped) {
       throw createHttpError(mapped.statusCode, mapped.code, mapped.message);
     }
@@ -474,12 +480,30 @@ async function callAiExtractText(pdfBytes) {
   };
 }
 
+// Reset resume documents left in "processing" after a backend crash or restart.
+// Safe only for single-instance startup before accepting traffic.
+async function recoverStaleProcessingResumes() {
+  const result = await prisma.document.updateMany({
+    where: {
+      kind: "resume",
+      status: "processing",
+    },
+    data: {
+      status: "failed",
+      errorMessage: STALE_PROCESSING_MESSAGE,
+    },
+  });
+
+  return result.count;
+}
+
 async function markExtractionFailed(userId, documentId, safeMessage) {
   const result = await prisma.document.updateMany({
     where: {
       id: documentId,
       userId,
       kind: "resume",
+      status: "processing",
     },
     data: {
       status: "failed",
@@ -581,24 +605,39 @@ async function extractResumeText(userId, documentId) {
             "Unable to extract text from the resume PDF."
           );
 
-    const stillExists = await markExtractionFailed(
+    const updated = await markExtractionFailed(
       userId,
       documentId,
       safeError.message
     );
-    if (!stillExists) {
-      throw createHttpError(404, "document_not_found", "Resume not found.");
+    if (!updated) {
+      const current = await prisma.document.findFirst({
+        where: {
+          id: documentId,
+          userId,
+          kind: "resume",
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      if (!current) {
+        throw createHttpError(404, "document_not_found", "Resume not found.");
+      }
     }
 
     throw safeError;
   }
 
-  // Use updateMany so concurrent deletion returns 404 instead of Prisma P2025.
+  // Use updateMany with status: "processing" so concurrent deletion or state
+  // changes do not trigger Prisma P2025 or overwrite non-processing documents.
   const updated = await prisma.document.updateMany({
     where: {
       id: documentId,
       userId,
       kind: "resume",
+      status: "processing",
     },
     data: {
       extractedText: extraction.text,
@@ -608,7 +647,32 @@ async function extractResumeText(userId, documentId) {
   });
 
   if (updated.count === 0) {
-    throw createHttpError(404, "document_not_found", "Resume not found.");
+    const current = await prisma.document.findFirst({
+      where: {
+        id: documentId,
+        userId,
+        kind: "resume",
+      },
+      select: {
+        id: true,
+        status: true,
+        extractedText: true,
+      },
+    });
+
+    if (!current) {
+      throw createHttpError(404, "document_not_found", "Resume not found.");
+    }
+
+    if (current.status === "ready") {
+      return formatReadyResult(current, true, null);
+    }
+
+    throw createHttpError(
+      409,
+      "extraction_interrupted",
+      STALE_PROCESSING_MESSAGE
+    );
   }
 
   return formatReadyResult(
@@ -625,5 +689,6 @@ module.exports = {
   getUserResumeForDownload,
   deleteUserResume,
   extractResumeText,
+  recoverStaleProcessingResumes,
   resolveStoragePath,
 };

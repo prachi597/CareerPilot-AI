@@ -12,6 +12,10 @@ const {
 
 const { authenticate } = require("../../middleware/authenticate");
 const {
+  uploadResumeLimiter,
+  extractTextLimiter,
+} = require("../../middleware/rateLimiter");
+const {
   MAX_RESUME_SIZE_BYTES,
   hasPdfExtensionAndMime,
 } = require("./documents.validation");
@@ -87,12 +91,23 @@ function handleResumeUpload(req, res, next) {
   });
 }
 
-// All document routes require authentication; auth runs before Multer parses uploads.
-router.post("/documents/resume", authenticate, handleResumeUpload, uploadResume);
+// All document routes require authentication; auth runs before rate limiters and Multer.
+router.post(
+  "/documents/resume",
+  authenticate,
+  uploadResumeLimiter,
+  handleResumeUpload,
+  uploadResume
+);
 router.get("/documents/resume", authenticate, listResumes);
 router.get("/documents/resume/:id", authenticate, getResume);
 router.get("/documents/resume/:id/download", authenticate, downloadResume);
-router.post("/documents/resume/:id/extract-text", authenticate, extractResume);
+router.post(
+  "/documents/resume/:id/extract-text",
+  authenticate,
+  extractTextLimiter,
+  extractResume
+);
 router.delete("/documents/resume/:id", authenticate, deleteResume);
 
 module.exports = router;

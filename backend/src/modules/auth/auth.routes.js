@@ -15,6 +15,7 @@ const {
   loginLimiter,
   registerLimiter,
   refreshLimiter,
+  logoutLimiter,
 } = require("../../middleware/rateLimiter");
 
 const { validateOrigin } = require("../../middleware/validateOrigin");
@@ -25,9 +26,9 @@ const router = express.Router();
 router.post("/auth/register", registerLimiter, register);
 router.post("/auth/login", loginLimiter, login);
 
-// Cookie-based routes with Origin validation
+// Cookie-based routes with Origin validation and rate limiting
 router.post("/auth/refresh", refreshLimiter, validateOrigin, refresh);
-router.post("/auth/logout", validateOrigin, logout);
+router.post("/auth/logout", logoutLimiter, validateOrigin, logout);
 
 // Protected route
 router.get("/auth/me", authenticate, me);

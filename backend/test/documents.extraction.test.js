@@ -481,3 +481,240 @@ test("handles deletion during extraction safely without P2025 error", async (t) 
   assert.equal(res.status, 404);
   assert.equal(res.body?.error?.code, "document_not_found");
 });
+
+test("maps FastAPI unauthorized response to 502 ai_service_auth_error with safe message", async (t) => {
+  const userId = crypto.randomUUID();
+  const docId = crypto.randomUUID();
+  const storageKey = `${crypto.randomUUID()}.pdf`;
+  const filePath = await writeTempPdf(storageKey);
+  t.after(() => cleanupFile(filePath));
+
+  const store = createInMemoryDocumentStore([
+    {
+      id: docId,
+      userId,
+      kind: "resume",
+      storageKey,
+      status: "uploaded",
+      extractedText: null,
+      errorMessage: null,
+    },
+  ]);
+
+  const rawDetail = "secret-ai-header-mismatch";
+  installMocks(t, store, async () => {
+    return new Response(
+      JSON.stringify({
+        error: { code: "unauthorized", message: rawDetail },
+      }),
+      { status: 401, headers: { "Content-Type": "application/json" } }
+    );
+  });
+
+  const token = createAccessToken(userId);
+  const res = await request(app)
+    .post(`/documents/resume/${docId}/extract-text`)
+    .set("Authorization", `Bearer ${token}`);
+
+  assert.equal(res.status, 502);
+  assert.deepEqual(res.body, {
+    error: {
+      code: "ai_service_auth_error",
+      message: "AI service authentication failed.",
+    },
+  });
+  assert.equal(JSON.stringify(res.body).includes(rawDetail), false);
+  assert.equal(store.rows.get(docId).status, "failed");
+  assert.ok(store.rows.get(docId).errorMessage);
+});
+
+test("maps unknown code, non-JSON error body, and prototype keys to safe 502 ai_service_error", async (t) => {
+  const userId = crypto.randomUUID();
+  const docId = crypto.randomUUID();
+  const storageKey = `${crypto.randomUUID()}.pdf`;
+  const filePath = await writeTempPdf(storageKey);
+  t.after(() => cleanupFile(filePath));
+
+  const store = createInMemoryDocumentStore([
+    {
+      id: docId,
+      userId,
+      kind: "resume",
+      storageKey,
+      status: "uploaded",
+      extractedText: null,
+      errorMessage: null,
+    },
+  ]);
+
+  let currentFactory = null;
+  installMocks(t, store, async () => currentFactory());
+
+  const token = createAccessToken(userId);
+  const cases = [
+    {
+      name: "unknown code",
+      secretMarker: "raw-unknown-upstream-msg",
+      factory: () =>
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "some_unknown_error",
+              message: "raw-unknown-upstream-msg",
+            },
+          }),
+          { status: 500, headers: { "Content-Type": "application/json" } }
+        ),
+    },
+    {
+      name: "non-JSON error body",
+      secretMarker: "raw-html-traceback-marker",
+      factory: () =>
+        new Response("<html>raw-html-traceback-marker</html>", { status: 502 }),
+    },
+    {
+      name: "prototype key toString",
+      secretMarker: "raw-proto-leak",
+      factory: () =>
+        new Response(
+          JSON.stringify({
+            error: { code: "toString", message: "raw-proto-leak" },
+          }),
+          { status: 500, headers: { "Content-Type": "application/json" } }
+        ),
+    },
+    {
+      name: "prototype key constructor",
+      secretMarker: "raw-constructor-leak",
+      factory: () =>
+        new Response(
+          JSON.stringify({
+            error: { code: "constructor", message: "raw-constructor-leak" },
+          }),
+          { status: 500, headers: { "Content-Type": "application/json" } }
+        ),
+    },
+  ];
+
+  for (const testCase of cases) {
+    store.rows.get(docId).status = "uploaded";
+    store.rows.get(docId).errorMessage = null;
+    currentFactory = testCase.factory;
+
+    const res = await request(app)
+      .post(`/documents/resume/${docId}/extract-text`)
+      .set("Authorization", `Bearer ${token}`);
+
+    assert.equal(res.status, 502, testCase.name);
+    assert.deepEqual(
+      res.body,
+      {
+        error: {
+          code: "ai_service_error",
+          message: "Unable to extract text from the resume PDF.",
+        },
+      },
+      testCase.name
+    );
+    assert.equal(
+      JSON.stringify(res.body).includes(testCase.secretMarker),
+      false,
+      testCase.name
+    );
+    assert.equal(store.rows.get(docId).status, "failed", testCase.name);
+    assert.ok(store.rows.get(docId).errorMessage, testCase.name);
+  }
+});
+
+test("maps invalid HTTP 200 extraction payload to 502 ai_service_invalid_response", async (t) => {
+  const userId = crypto.randomUUID();
+  const docId = crypto.randomUUID();
+  const storageKey = `${crypto.randomUUID()}.pdf`;
+  const filePath = await writeTempPdf(storageKey);
+  t.after(() => cleanupFile(filePath));
+
+  const store = createInMemoryDocumentStore([
+    {
+      id: docId,
+      userId,
+      kind: "resume",
+      storageKey,
+      status: "uploaded",
+      extractedText: null,
+      errorMessage: null,
+    },
+  ]);
+
+  installMocks(t, store, async () => {
+    return new Response(JSON.stringify({ text: "   ", page_count: 0 }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  });
+
+  const token = createAccessToken(userId);
+  const res = await request(app)
+    .post(`/documents/resume/${docId}/extract-text`)
+    .set("Authorization", `Bearer ${token}`);
+
+  assert.equal(res.status, 502);
+  assert.deepEqual(res.body, {
+    error: {
+      code: "ai_service_invalid_response",
+      message: "AI service returned an invalid response.",
+    },
+  });
+  assert.equal(store.rows.get(docId).status, "failed");
+  assert.ok(store.rows.get(docId).errorMessage);
+});
+
+test("keeps unexpected internal errors masked as 500 internal_error", async (t) => {
+  const userId = crypto.randomUUID();
+  const docId = crypto.randomUUID();
+  const storageKey = `${crypto.randomUUID()}.pdf`;
+  const filePath = await writeTempPdf(storageKey);
+  t.after(() => cleanupFile(filePath));
+
+  const store = createInMemoryDocumentStore([
+    {
+      id: docId,
+      userId,
+      kind: "resume",
+      storageKey,
+      status: "uploaded",
+      extractedText: null,
+      errorMessage: null,
+    },
+  ]);
+
+  const secretInternalMessage = "internal-filesystem-or-db-secret";
+  installMocks(t, store, async () => {
+    return {
+      get ok() {
+        throw new Error(secretInternalMessage);
+      },
+      async json() {
+        return null;
+      },
+    };
+  });
+
+  const token = createAccessToken(userId);
+  const res = await request(app)
+    .post(`/documents/resume/${docId}/extract-text`)
+    .set("Authorization", `Bearer ${token}`);
+
+  assert.equal(res.status, 500);
+  assert.deepEqual(res.body, {
+    error: {
+      code: "internal_error",
+      message: "Something went wrong.",
+    },
+  });
+  assert.equal(JSON.stringify(res.body).includes(secretInternalMessage), false);
+  assert.equal(store.rows.get(docId).status, "failed");
+  assert.equal(
+    store.rows.get(docId).errorMessage,
+    "Unable to extract text from the resume PDF."
+  );
+});

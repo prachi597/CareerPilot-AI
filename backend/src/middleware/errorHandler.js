@@ -1,10 +1,13 @@
 
 const SAFE_SERVER_ERRORS = new Map([
-  [
-    "ai_service_unavailable",
-    "AI text extraction service is currently unavailable.",
-  ],
-  ["ai_service_timeout", "PDF text extraction timed out. Please try again."],
+  ["ai_service_unavailable", "AI service is currently unavailable."],
+  ["ai_service_timeout", "AI service request timed out. Please try again."],
+  ["ai_invalid_response", "AI service returned an invalid response."],
+  ["llm_not_configured", "AI service is not properly configured."],
+  ["llm_auth_error", "AI service authentication failed."],
+  ["ai_service_auth_error", "AI service authentication failed."],
+  ["ai_service_error", "Unable to extract text from the resume PDF."],
+  ["ai_service_invalid_response", "AI service returned an invalid response."],
 ]);
 
 function errorHandler(err, req, res, next) {

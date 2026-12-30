@@ -1,4 +1,12 @@
-const BASE_URL = "http://localhost:4000";
+const path = require("node:path");
+const dotenv = require("dotenv");
+const request = require("supertest");
+
+// Load backend/.env so the script also works if run from the project root.
+dotenv.config({ path: path.resolve(__dirname, ".env") });
+process.env.NODE_ENV = "test";
+
+const { app } = require("./src/app");
 
 const TESTS = [
   {
@@ -58,20 +66,15 @@ const TESTS = [
 
 async function runTest(test) {
   try {
-    const response = await fetch(`${BASE_URL}${test.path}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: test.body,
-    });
+    const response = await request(app)
+      .post(test.path)
+      .set("Content-Type", "application/json")
+      .send(test.body);
 
-    let data = null;
-    try {
-      data = await response.json();
-    } catch {
-      data = null;
-    }
+    const data =
+      response.body && typeof response.body === "object"
+        ? response.body
+        : null;
 
     const actualCode = data?.error?.code ?? null;
     const statusOk = response.status === test.expectedStatus;

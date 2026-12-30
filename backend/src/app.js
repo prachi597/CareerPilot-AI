@@ -10,6 +10,7 @@ const healthRoutes = require("./modules/health/health.routes");
 const authRoutes = require("./modules/auth/auth.routes");
 const profileRoutes = require("./modules/profile/profile.routes");
 const documentsRoutes = require("./modules/documents/documents.routes");
+const resumeAnalysisRoutes = require("./modules/resume-analysis/resumeAnalysis.routes");
 const { notFound } = require("./middleware/notFound");
 const { errorHandler } = require("./middleware/errorHandler");
 
@@ -37,6 +38,7 @@ app.use(healthRoutes);
 app.use(authRoutes);
 app.use(profileRoutes);
 app.use(documentsRoutes);
+app.use(resumeAnalysisRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
