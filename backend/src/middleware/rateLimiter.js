@@ -112,6 +112,22 @@ const extractTextLimiter = rateLimit({
   },
 });
 
+// Limit AI job matching requests per user
+const matchLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: userOrIpKeyGenerator,
+  message: {
+    error: {
+      code: "too_many_requests",
+      message:
+        "Too many job matching attempts. Please try again after 15 minutes.",
+    },
+  },
+});
+
 module.exports = {
   loginLimiter,
   registerLimiter,
@@ -120,4 +136,5 @@ module.exports = {
   analyzeLimiter,
   uploadResumeLimiter,
   extractTextLimiter,
+  matchLimiter,
 };

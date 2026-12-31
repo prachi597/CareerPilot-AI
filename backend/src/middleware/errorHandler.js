@@ -11,6 +11,10 @@ const SAFE_SERVER_ERRORS = new Map([
 ]);
 
 function errorHandler(err, req, res, next) {
+  if (res.headersSent) {
+    return next(err);
+  }
+
   if (err instanceof SyntaxError && err.type === "entity.parse.failed") {
     return res.status(400).json({
       error: {

@@ -33,6 +33,8 @@ const EMPTY_FORM = {
   bio: "",
 };
 
+const PROFILE_FIELD_KEYS = Object.keys(EMPTY_FORM);
+
 function profileToForm(profile) {
   if (!profile) {
     return { ...EMPTY_FORM };
@@ -59,6 +61,15 @@ function profileToForm(profile) {
     githubUrl: profile.githubUrl ?? "",
     bio: profile.bio ?? "",
   };
+}
+
+function getInitials(fullName, email) {
+  const source = (fullName || email || "U").trim();
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
 }
 
 function formatUpdatedAt(isoString) {
@@ -231,14 +242,172 @@ function validateAndBuildPayload(form) {
   return { payload, errors };
 }
 
+/* Icons */
+function UserIcon({ className = "h-5 w-5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <circle cx="12" cy="8" r="3.8" />
+      <path d="M5 19.5c1.6-3.2 4.2-4.7 7-4.7s5.4 1.5 7 4.7" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function IdCardIcon({ className = "h-5 w-5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <circle cx="9" cy="11" r="2" />
+      <path d="M6.5 15.5c.6-1.2 1.5-1.8 2.5-1.8s1.9.6 2.5 1.8M14.5 10h3.5M14.5 13.5h2.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function GraduationCapIcon({ className = "h-5 w-5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M3 9.5 12 5l9 4.5-9 4.5-9-4.5z" strokeLinejoin="round" />
+      <path d="M7 11.7V16c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5v-4.3M21 9.5V15" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function TargetIcon({ className = "h-5 w-5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="4.5" />
+      <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+function LinkIcon({ className = "h-5 w-5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5" strokeLinecap="round" />
+      <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function FileTextIcon({ className = "h-5 w-5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M7 3h7l5 5v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" strokeLinejoin="round" />
+      <path d="M14 3v5h5M9 13h6M9 17h4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function LockIcon({ className = "h-3.5 w-3.5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
+      <rect x="5" y="11" width="14" height="9" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function CheckCircleIcon({ className = "h-4 w-4" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="m8.5 12.3 2.3 2.3 4.7-4.9" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function AlertCircleIcon({ className = "h-4 w-4" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 8v4m0 4h.01" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function SaveIcon({ className = "h-4 w-4" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
+      <path d="M5 4h11l3 3v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" strokeLinejoin="round" />
+      <path d="M8 4v5h7V4M8 20v-6h8v6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function ClockIcon({ className = "h-3.5 w-3.5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function RefreshIcon({ className = "h-3.5 w-3.5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <path d="M20 11a8 8 0 1 0 2 5.3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M20 4v7h-7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function SparkleIcon({ className = "h-3.5 w-3.5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M12 3l1.9 5.3L19 10.2l-5.1 1.9L12 17.5l-1.9-5.4L5 10.2l5.1-1.9L12 3z" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function FieldError({ message }) {
   if (!message) {
     return null;
   }
   return (
-    <p role="alert" className="mt-1.5 text-xs text-red-300">
-      {message}
+    <p role="alert" className="mt-1.5 flex items-start gap-1.5 text-xs text-rose-300">
+      <AlertCircleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+      <span className="min-w-0 break-words">{message}</span>
     </p>
+  );
+}
+
+function SectionCard({
+  title,
+  description,
+  icon,
+  iconWrapClass,
+  topBarClass,
+  badge,
+  children,
+}) {
+  return (
+    <section className="group relative w-full min-w-0 overflow-hidden rounded-2xl border border-indigo-400/15 bg-gradient-to-br from-[#101936]/90 to-[#0c1228]/95 shadow-lg shadow-black/25 transition-colors duration-200 hover:border-indigo-400/30">
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r opacity-65 transition-opacity duration-200 group-hover:opacity-100 ${topBarClass}`}
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-indigo-400/10 px-5 py-4 sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <div
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${iconWrapClass}`}
+          >
+            {icon}
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-base font-semibold tracking-tight text-slate-50">
+              {title}
+            </h3>
+            {description && (
+              <p className="mt-0.5 text-xs text-slate-400">{description}</p>
+            )}
+          </div>
+        </div>
+        {badge}
+      </div>
+      <div className="p-5 sm:p-6">{children}</div>
+    </section>
   );
 }
 
@@ -255,8 +424,11 @@ function TextInput({
   helper,
 }) {
   return (
-    <div>
-      <label htmlFor={id} className="block text-sm font-medium text-slate-300">
+    <div className="min-w-0">
+      <label
+        htmlFor={id}
+        className="block text-xs font-semibold uppercase tracking-wider text-indigo-100/80"
+      >
         {label}
       </label>
       <input
@@ -269,16 +441,33 @@ function TextInput({
         placeholder={placeholder}
         disabled={disabled}
         aria-invalid={Boolean(error)}
-        className={`mt-1.5 w-full rounded-lg border bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 transition focus:outline-none focus:ring-2 disabled:opacity-60 ${
+        className={`mt-2 w-full rounded-xl border bg-[#080e20]/90 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 shadow-inner shadow-black/20 transition-all duration-200 focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 ${
           error
-            ? "border-red-500/60 focus:border-red-500 focus:ring-red-500/25"
-            : "border-slate-700 focus:border-blue-500 focus:ring-blue-500/30"
+            ? "border-rose-500/60 focus:border-rose-400 focus:ring-rose-500/25"
+            : "border-indigo-400/20 hover:border-indigo-400/35 focus:border-blue-400 focus:bg-[#0a1228] focus:ring-blue-500/25"
         }`}
       />
       {helper && !error && (
-        <p className="mt-1.5 text-xs text-slate-400">{helper}</p>
+        <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+          {helper}
+        </p>
       )}
       <FieldError message={error} />
+    </div>
+  );
+}
+
+function ProfileSkeleton() {
+  return (
+    <div
+      className="mx-auto w-full min-w-0 max-w-5xl space-y-6"
+      aria-busy="true"
+      aria-label="Loading your profile"
+    >
+      <div className="h-40 animate-pulse rounded-3xl border border-indigo-400/15 bg-gradient-to-br from-[#10193a]/80 to-[#1e1645]/70" />
+      <div className="h-36 animate-pulse rounded-2xl border border-indigo-400/10 bg-[#0f1733]/80" />
+      <div className="h-56 animate-pulse rounded-2xl border border-indigo-400/10 bg-[#0f1733]/80" />
+      <div className="h-56 animate-pulse rounded-2xl border border-indigo-400/10 bg-[#0f1733]/80" />
     </div>
   );
 }
@@ -383,32 +572,26 @@ export default function ProfilePage() {
   }
 
   if (isLoading) {
-    return (
-      <div className="mx-auto flex max-w-4xl items-center justify-center rounded-2xl border border-slate-800 bg-slate-900/50 py-16">
-        <div className="flex flex-col items-center gap-3">
-          <span
-            className="h-7 w-7 animate-spin rounded-full border-2 border-slate-700 border-t-blue-500"
-            aria-hidden="true"
-          />
-          <p className="text-sm text-slate-400">Loading your profile...</p>
-        </div>
-      </div>
-    );
+    return <ProfileSkeleton />;
   }
 
   if (loadError) {
     return (
-      <div className="mx-auto max-w-4xl">
+      <div className="mx-auto w-full min-w-0 max-w-5xl">
         <div
           role="alert"
-          className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-center"
+          className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-8 text-center shadow-lg shadow-black/20"
         >
-          <p className="text-sm text-red-200">{loadError}</p>
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl border border-rose-400/30 bg-rose-500/15 text-rose-300">
+            <AlertCircleIcon className="h-5 w-5" />
+          </div>
+          <p className="mt-3 text-sm font-medium text-rose-200">{loadError}</p>
           <button
             type="button"
             onClick={fetchProfile}
-            className="mt-4 rounded-lg border border-red-400/40 bg-red-500/15 px-4 py-2 text-sm font-medium text-red-100 transition hover:bg-red-500/25"
+            className="mt-4 inline-flex items-center gap-2 rounded-xl border border-rose-400/40 bg-rose-500/15 px-4 py-2 text-xs font-semibold text-rose-100 transition hover:bg-rose-500/25"
           >
+            <RefreshIcon className="h-3.5 w-3.5" />
             Retry
           </button>
         </div>
@@ -419,82 +602,175 @@ export default function ProfilePage() {
   const formattedUpdated = formatUpdatedAt(updatedAt);
   const bioLength = form.bio.length;
   const bioOverLimit = bioLength > MAX_LENGTHS.bio;
+  const bioPercent = Math.min(100, Math.round((bioLength / MAX_LENGTHS.bio) * 100));
+
+  // Real completion count across the 12 actual editable profile fields.
+  const completedCount = PROFILE_FIELD_KEYS.filter(
+    (key) => form[key].trim().length > 0
+  ).length;
+  const totalFields = PROFILE_FIELD_KEYS.length;
+  const completionPercent = Math.round((completedCount / totalFields) * 100);
+  const initials = getInitials(accountUser?.fullName, accountUser?.email);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      {/* Header */}
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-2xl font-semibold text-slate-50">Profile</h2>
-            <p className="mt-1 text-sm text-slate-400">
-              Keep your education, links, and career goals up to date.
+    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-6 lg:space-y-7">
+      {/* Hero header */}
+      <section className="relative w-full min-w-0 overflow-hidden rounded-3xl border border-indigo-400/20 bg-gradient-to-br from-[#0e1738] via-[#131e4a] to-[#24194d] p-5 shadow-2xl shadow-indigo-950/40 sm:p-8 lg:p-9">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-violet-500/20 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-24 left-1/4 h-64 w-64 rounded-full bg-blue-500/15 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-blue-400/50 to-purple-400/50"
+        />
+
+        <div className="relative flex min-w-0 flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-indigo-300/30 bg-gradient-to-br from-blue-600/80 via-indigo-600/80 to-violet-600/80 text-xl font-bold tracking-tight text-white shadow-lg shadow-indigo-950/60">
+              {initials}
+            </div>
+
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-2 rounded-full border border-indigo-300/25 bg-indigo-500/15 px-3 py-1 text-xs font-medium text-indigo-100 backdrop-blur">
+                <SparkleIcon className="h-3.5 w-3.5 shrink-0 text-violet-300" />
+                <span>Career Profile</span>
+              </div>
+
+              <h2 className="mt-3 break-words text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                {accountUser?.fullName ? (
+                  <>
+                    {accountUser.fullName}
+                  </>
+                ) : (
+                  <>
+                    Your{" "}
+                    <span className="bg-gradient-to-r from-sky-300 via-blue-300 to-violet-300 bg-clip-text text-transparent">
+                      Profile
+                    </span>
+                  </>
+                )}
+              </h2>
+
+              <p className="mt-1.5 text-sm leading-relaxed text-indigo-100/75">
+                Keep your personal details, education, experience, links, and
+                career goals up to date.
+              </p>
+
+              {formattedUpdated && (
+                <p className="mt-2.5 inline-flex items-center gap-1.5 text-xs text-indigo-200/70">
+                  <ClockIcon className="h-3.5 w-3.5 shrink-0 text-blue-300" />
+                  <span>Last updated {formattedUpdated}</span>
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Real field completion meter */}
+          <div className="w-full min-w-0 rounded-2xl border border-indigo-300/20 bg-slate-950/40 p-4 backdrop-blur xl:w-64 xl:shrink-0">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-indigo-100/80">
+                Profile fields filled
+              </span>
+              <span className="font-semibold text-sky-300 tabular-nums">
+                {completionPercent}%
+              </span>
+            </div>
+            <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-800/90">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-blue-500 via-indigo-400 to-violet-500 transition-all duration-500"
+                style={{ width: `${completionPercent}%` }}
+              />
+            </div>
+            <p className="mt-2 text-[11px] text-indigo-200/65 tabular-nums">
+              {completedCount} of {totalFields} optional fields completed
             </p>
           </div>
-          {formattedUpdated && (
-            <p className="text-xs text-slate-400">
-              Last updated: {formattedUpdated}
-            </p>
-          )}
         </div>
       </section>
 
       {/* First-time setup message */}
       {!hasProfile && (
-        <div className="rounded-xl border border-blue-500/30 bg-blue-500/10 px-5 py-4 text-sm text-blue-200">
-          You have not saved a profile yet. Fill in any optional details below
-          and click Save Profile to get started.
+        <div className="flex items-start gap-3 rounded-2xl border border-blue-400/30 bg-gradient-to-r from-blue-500/12 to-indigo-500/10 px-5 py-4 text-sm text-blue-100 shadow-md shadow-black/20">
+          <SparkleIcon className="mt-0.5 h-4 w-4 shrink-0 text-blue-300" />
+          <p className="min-w-0 break-words leading-relaxed">
+            You have not saved a profile yet. Fill in any optional details below
+            and click <span className="font-semibold text-white">Save Profile</span>{" "}
+            to get started.
+          </p>
         </div>
       )}
 
       {/* Read-only account info */}
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-semibold text-slate-100">
-            Account Information
-          </h3>
-          <span className="rounded-full border border-slate-700 bg-slate-800 px-2.5 py-0.5 text-xs text-slate-400">
+      <SectionCard
+        title="Account Information"
+        description="Managed by your CareerPilot AI login account."
+        icon={<UserIcon className="h-4.5 w-4.5" />}
+        iconWrapClass="border-blue-400/30 bg-blue-500/15 text-blue-300"
+        topBarClass="from-transparent via-blue-400/60 to-transparent"
+        badge={
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-700/80 bg-slate-800/70 px-2.5 py-1 text-[11px] font-medium text-slate-300">
+            <LockIcon className="h-3 w-3" />
             Read-only
           </span>
-        </div>
-        <dl className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div className="rounded-lg border border-slate-800 bg-slate-950/60 px-4 py-3">
-            <dt className="text-xs font-medium text-slate-400">Full Name</dt>
-            <dd className="mt-1 text-sm text-slate-100">
+        }
+      >
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="min-w-0 rounded-xl border border-indigo-400/15 bg-[#080e20]/80 px-4 py-3.5">
+            <dt className="text-[11px] font-semibold uppercase tracking-wider text-indigo-200/65">
+              Full Name
+            </dt>
+            <dd className="mt-1.5 break-words text-sm font-medium text-slate-100">
               {accountUser?.fullName || "—"}
             </dd>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-slate-950/60 px-4 py-3">
-            <dt className="text-xs font-medium text-slate-400">Email</dt>
-            <dd className="mt-1 text-sm text-slate-100">
+          <div className="min-w-0 rounded-xl border border-indigo-400/15 bg-[#080e20]/80 px-4 py-3.5">
+            <dt className="text-[11px] font-semibold uppercase tracking-wider text-indigo-200/65">
+              Email Address
+            </dt>
+            <dd className="mt-1.5 truncate text-sm font-medium text-slate-100">
               {accountUser?.email || "—"}
             </dd>
           </div>
         </dl>
-      </section>
+      </SectionCard>
 
       {/* Feedback */}
       {feedback && (
         <div
           role={feedback.type === "error" ? "alert" : "status"}
-          className={`rounded-lg border px-4 py-3 text-sm ${
+          className={`flex items-start gap-2.5 rounded-2xl border px-4 py-3.5 text-sm shadow-md shadow-black/20 ${
             feedback.type === "error"
-              ? "border-red-500/30 bg-red-500/10 text-red-200"
-              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
+              ? "border-rose-500/35 bg-rose-500/10 text-rose-200"
+              : "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
           }`}
         >
-          {feedback.message}
+          {feedback.type === "error" ? (
+            <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
+          ) : (
+            <CheckCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+          )}
+          <span className="min-w-0 flex-1 break-words font-medium">
+            {feedback.message}
+          </span>
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6" noValidate>
         {/* Personal Information */}
-        <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
-          <h3 className="text-base font-semibold text-slate-100">
-            Personal Information
-          </h3>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2">
+        <SectionCard
+          title="Personal Information"
+          description="Your headline and contact details."
+          icon={<IdCardIcon className="h-4.5 w-4.5" />}
+          iconWrapClass="border-indigo-400/30 bg-indigo-500/15 text-indigo-300"
+          topBarClass="from-transparent via-indigo-400/60 to-transparent"
+        >
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <div className="min-w-0 sm:col-span-2">
               <TextInput
                 id="headline"
                 label="Headline"
@@ -528,12 +804,17 @@ export default function ProfilePage() {
               helper="Up to 100 characters."
             />
           </div>
-        </section>
+        </SectionCard>
 
         {/* Education */}
-        <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
-          <h3 className="text-base font-semibold text-slate-100">Education</h3>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <SectionCard
+          title="Education"
+          description="Your academic background and graduation timeline."
+          icon={<GraduationCapIcon className="h-4.5 w-4.5" />}
+          iconWrapClass="border-sky-400/30 bg-sky-500/15 text-sky-300"
+          topBarClass="from-transparent via-sky-400/60 to-transparent"
+        >
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <TextInput
               id="educationLevel"
               label="Education Level"
@@ -573,14 +854,17 @@ export default function ProfilePage() {
               disabled={isSaving}
             />
           </div>
-        </section>
+        </SectionCard>
 
-        {/* Career Goals */}
-        <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
-          <h3 className="text-base font-semibold text-slate-100">
-            Career Goals
-          </h3>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        {/* Career Goals & Experience */}
+        <SectionCard
+          title="Career Goals & Experience"
+          description="Target role used as the default for AI Resume Analysis and your experience level."
+          icon={<TargetIcon className="h-4.5 w-4.5" />}
+          iconWrapClass="border-violet-400/30 bg-violet-500/15 text-violet-300"
+          topBarClass="from-transparent via-violet-400/65 to-transparent"
+        >
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <TextInput
               id="targetRole"
               label="Target Role"
@@ -603,14 +887,17 @@ export default function ProfilePage() {
               helper={`Whole number between 0 and ${MAX_YEARS_OF_EXPERIENCE}.`}
             />
           </div>
-        </section>
+        </SectionCard>
 
         {/* Professional Links */}
-        <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
-          <h3 className="text-base font-semibold text-slate-100">
-            Professional Links
-          </h3>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <SectionCard
+          title="Professional Links"
+          description="Connect your LinkedIn and GitHub profiles."
+          icon={<LinkIcon className="h-4.5 w-4.5" />}
+          iconWrapClass="border-cyan-400/30 bg-cyan-500/15 text-cyan-300"
+          topBarClass="from-transparent via-cyan-400/60 to-transparent"
+        >
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <TextInput
               id="linkedinUrl"
               label="LinkedIn URL"
@@ -634,25 +921,30 @@ export default function ProfilePage() {
               helper="Example: https://github.com/your-username"
             />
           </div>
-        </section>
+        </SectionCard>
 
         {/* About Me */}
-        <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
-          <div className="flex items-center justify-between gap-2">
-            <label
-              htmlFor="bio"
-              className="text-base font-semibold text-slate-100"
-            >
-              About Me
-            </label>
+        <SectionCard
+          title="About Me"
+          description="A short summary of your background, strengths, and career interests."
+          icon={<FileTextIcon className="h-4.5 w-4.5" />}
+          iconWrapClass="border-purple-400/30 bg-purple-500/15 text-purple-300"
+          topBarClass="from-transparent via-purple-400/60 to-transparent"
+          badge={
             <span
-              className={`text-xs ${
-                bioOverLimit ? "text-red-300" : "text-slate-400"
+              className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tabular-nums ${
+                bioOverLimit
+                  ? "border-rose-400/40 bg-rose-500/15 text-rose-200"
+                  : "border-indigo-400/20 bg-indigo-500/10 text-indigo-200"
               }`}
             >
               {bioLength} / {MAX_LENGTHS.bio}
             </span>
-          </div>
+          }
+        >
+          <label htmlFor="bio" className="sr-only">
+            About Me
+          </label>
           <textarea
             id="bio"
             name="bio"
@@ -662,30 +954,47 @@ export default function ProfilePage() {
             disabled={isSaving}
             placeholder="Write a brief summary of your background, strengths, and career interests."
             aria-invalid={Boolean(fieldErrors.bio)}
-            className={`mt-3 w-full resize-y rounded-lg border bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 transition focus:outline-none focus:ring-2 disabled:opacity-60 ${
+            className={`w-full resize-y rounded-xl border bg-[#080e20]/90 px-4 py-3 text-sm leading-relaxed text-slate-100 placeholder-slate-500 shadow-inner shadow-black/20 transition-all duration-200 focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 ${
               fieldErrors.bio
-                ? "border-red-500/60 focus:border-red-500 focus:ring-red-500/25"
-                : "border-slate-700 focus:border-blue-500 focus:ring-blue-500/30"
+                ? "border-rose-500/60 focus:border-rose-400 focus:ring-rose-500/25"
+                : "border-indigo-400/20 hover:border-indigo-400/35 focus:border-blue-400 focus:bg-[#0a1228] focus:ring-blue-500/25"
             }`}
           />
+          <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-slate-800/90" aria-hidden="true">
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${
+                bioOverLimit
+                  ? "bg-rose-500"
+                  : "bg-gradient-to-r from-blue-500 to-violet-500"
+              }`}
+              style={{ width: `${bioPercent}%` }}
+            />
+          </div>
           <FieldError message={fieldErrors.bio} />
-        </section>
+        </SectionCard>
 
-        {/* Save button */}
-        <div className="flex items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/70 px-6 py-4">
-          <p className="text-xs text-slate-400">
-            Blank optional fields are cleared when saved.
-          </p>
+        {/* Save action bar */}
+        <div className="flex flex-col gap-4 rounded-2xl border border-indigo-400/20 bg-gradient-to-r from-[#101936]/95 to-[#18153d]/95 px-5 py-4 shadow-xl shadow-black/25 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-sm font-medium text-slate-100">
+              Ready to save your changes?
+            </p>
+            <p className="text-xs text-slate-400">
+              Blank optional fields are cleared when saved.
+            </p>
+          </div>
           <button
             type="submit"
             disabled={isSaving}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-900/50 transition-all duration-200 hover:from-blue-500 hover:via-indigo-500 hover:to-violet-500 hover:shadow-violet-800/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/70 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
-            {isSaving && (
+            {isSaving ? (
               <span
                 className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"
                 aria-hidden="true"
               />
+            ) : (
+              <SaveIcon className="h-4 w-4 shrink-0" />
             )}
             {isSaving ? "Saving..." : "Save Profile"}
           </button>

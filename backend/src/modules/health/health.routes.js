@@ -12,7 +12,11 @@ router.get("/health", async (req, res) => {
       database: "up",
     });
   } catch (error) {
-    console.error("Database health check failed:", error.message);
+    const safeReason =
+      typeof error?.code === "string"
+        ? error.code
+        : error?.name || "unknown_error";
+    console.error("Database health check failed:", safeReason);
     res.status(503).json({
       status: "degraded",
       service: "careerpilot-api",

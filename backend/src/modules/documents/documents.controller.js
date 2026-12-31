@@ -105,10 +105,11 @@ async function downloadResume(req, res, next) {
       if (!res.headersSent) {
         return next(streamError);
       }
-      console.error(
-        "Resume download stream error:",
-        streamError.code || streamError.message
-      );
+      const safeReason =
+        typeof streamError?.code === "string"
+          ? streamError.code
+          : streamError?.name || "unknown_error";
+      console.error("Resume download stream error:", safeReason);
       res.destroy();
     });
 

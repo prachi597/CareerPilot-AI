@@ -21,6 +21,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [accessToken, setAccessTokenState] = useState(null);
   const [isInitializing, setIsInitializing] = useState(true);
+  const [logoutNotice, setLogoutNotice] = useState("");
   const isMountedRef = useRef(true);
 
   const applySession = useCallback((nextToken, nextUser) => {
@@ -97,6 +98,7 @@ export function AuthProvider({ children }) {
       if (typeof data?.accessToken !== "string" || !data?.user) {
         throw new Error("Login response did not include valid session data.");
       }
+      setLogoutNotice("");
       applySession(data.accessToken, data.user);
       return data;
     },
@@ -108,11 +110,25 @@ export function AuthProvider({ children }) {
     return authApi.register({ fullName, email, password });
   }, []);
 
+  const clearLogoutNotice = useCallback(() => {
+    setLogoutNotice("");
+  }, []);
+
   const logout = useCallback(async () => {
+    let failed = false;
     try {
       await authApi.logout();
+    } catch {
+      failed = true;
     } finally {
       // Always clear in-memory state even if the network logout call fails.
+      if (isMountedRef.current) {
+        setLogoutNotice(
+          failed
+            ? "Session cleared locally, but the server logout request failed."
+            : ""
+        );
+      }
       clearSession();
     }
   }, [clearSession]);
@@ -123,11 +139,22 @@ export function AuthProvider({ children }) {
       accessToken,
       isAuthenticated: Boolean(user && accessToken),
       isInitializing,
+      logoutNotice,
+      clearLogoutNotice,
       login,
       register,
       logout,
     }),
-    [user, accessToken, isInitializing, login, register, logout]
+    [
+      user,
+      accessToken,
+      isInitializing,
+      logoutNotice,
+      clearLogoutNotice,
+      login,
+      register,
+      logout,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
